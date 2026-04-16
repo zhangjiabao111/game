@@ -41,10 +41,25 @@ export interface GameStats {
   totalItems: number
 }
 
+// 游戏难度
+export enum GameDifficulty {
+  EASY = 'easy', // 简单
+  MEDIUM = 'medium', // 中等
+  HARD = 'hard' // 困难
+}
+
 // 游戏配置
 export interface GameConfig {
   totalTime: number // 总游戏时间（秒）
   totalItems: number // 总垃圾物品数量
   pointsPerCorrect: number // 每个正确分类的得分
   penaltyPerWrong: number // 每个错误分类的扣分
+  difficulty: GameDifficulty // 游戏难度
+}
+
+// 难度配置
+export const difficultyConfig: Record<GameDifficulty, { totalTime: number; totalItems: number; penaltyMultiplier: number }> = {
+  [GameDifficulty.EASY]: { totalTime: 180, totalItems: 8, penaltyMultiplier: 1 },
+  [GameDifficulty.MEDIUM]: { totalTime: 120, totalItems: 10, penaltyMultiplier: 1.5 },
+  [GameDifficulty.HARD]: { totalTime: 60, totalItems: 15, penaltyMultiplier: 2 }
 }

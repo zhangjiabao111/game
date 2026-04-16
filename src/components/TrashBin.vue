@@ -29,7 +29,7 @@ interface Props {
 
 const props = defineProps<Props>()
 const emit = defineEmits<{
-  drop: [type: GarbageType]
+  drop: [type: GarbageType, itemId: string]
 }>()
 
 const isActive = ref(false)
@@ -46,9 +46,10 @@ const handleDragLeave = () => {
   isActive.value = false
 }
 
-const handleDrop = () => {
+const handleDrop = (event: DragEvent) => {
   isActive.value = false
-  emit('drop', props.bin.type)
+  const itemId = event.dataTransfer?.getData('text/plain') || ''
+  emit('drop', props.bin.type, itemId)
 }
 </script>
 
