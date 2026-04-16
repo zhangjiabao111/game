@@ -1,13 +1,13 @@
 <template>
   <div
     class="garbage-item"
-    :class="{ dragging: isDragging, correct: isCorrect, wrong: isWrong }"
+    :class="{ dragging: isDragging, correct: isCorrect, wrong: isWrong, disabled: isDisabled }"
     :style="{ 
       left: `${position.x}px`,
       top: `${position.y}px`,
-      backgroundColor: getItemColor(item.type)
+      backgroundColor: isDisabled ? '#95a5a6' : getItemColor(item.type)
     }"
-    draggable="true"
+    :draggable="!isDisabled"
     @dragstart="handleDragStart"
     @dragend="handleDragEnd"
     @click="handleClick"
@@ -28,12 +28,14 @@ interface Props {
   showDescription?: boolean
   isCorrect?: boolean
   isWrong?: boolean
+  isDisabled?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
   showDescription: false,
   isCorrect: false,
-  isWrong: false
+  isWrong: false,
+  isDisabled: false
 })
 
 const emit = defineEmits<{
@@ -111,6 +113,13 @@ const handleClick = () => {
 .garbage-item.wrong {
   border-color: #e74c3c;
   animation: wrongAnimation 0.5s ease;
+}
+
+.garbage-item.disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  pointer-events: none;
+  filter: grayscale(100%);
 }
 
 .item-icon {

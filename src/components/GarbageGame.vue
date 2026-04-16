@@ -8,6 +8,20 @@
 
     <!-- 游戏状态控制 -->
     <div class="game-controls">
+      <!-- 难度选择 -->
+      <div v-if="gameStatus === GameStatus.READY || gameStatus === GameStatus.FINISHED" class="difficulty-selector">
+        <span class="difficulty-label">选择难度:</span>
+        <button 
+          v-for="difficulty in [GameDifficulty.EASY, GameDifficulty.MEDIUM, GameDifficulty.HARD]" 
+          :key="difficulty"
+          @click="selectDifficulty(difficulty)"
+          class="btn btn-difficulty"
+          :class="{ active: selectedDifficulty === difficulty }"
+        >
+          {{ getDifficultyName(difficulty) }}
+        </button>
+      </div>
+      
       <button 
         v-if="gameStatus === GameStatus.READY || gameStatus === GameStatus.FINISHED" 
         @click="startGame" 
@@ -30,6 +44,13 @@
         继续
       </button>
     </div>
+
+    <!-- 提示消息 -->
+    <transition name="message">
+      <div v-if="message" class="game-message" :class="message.type">
+        {{ message.text }}
+      </div>
+    </transition>
 
     <!-- 游戏统计 -->
     <GameStats v-if="gameStatus !== GameStatus.READY" :stats="gameStats" />
@@ -56,6 +77,7 @@
           :position="getItemPosition(index)"
           :is-correct="correctItems.includes(item.id)"
           :is-wrong="wrongItems.includes(item.id)"
+          :is-disabled="correctItems.includes(item.id) || wrongItems.includes(item.id)"
           @drag-start="handleDragStart"
           @drag-end="handleDragEnd"
           @click="showItemInfo"
@@ -83,6 +105,10 @@
         </div>
         <div class="result-message">
           <p>{{ getResultMessage() }}</p>
+        </div>
+        <div class="result-actions">
+          <button @click="closeGameOver" class="btn btn-close">关闭</button>
+          <button @click="startGame" class="btn btn-restart">再来一次</button>
         </div>
       </div>
     </div>
@@ -113,11 +139,12 @@ import TrashBin from './TrashBin.vue'
 import GarbageItem from './GarbageItem.vue'
 import GameStats from './GameStats.vue'
 import { trashBins, gameConfig, getRandomItems } from '@/data/garbageData'
-import { GameStatus } from '@/types/game'
+import { GameStatus, GameDifficulty, difficultyConfig } from '@/types/game'
 import type { GarbageItem as GarbageItemType, GameStats as GameStatsType } from '@/types/game'
 
 // 游戏状态
 const gameStatus = ref<GameStatus>(GameStatus.READY)
+const selectedDifficulty = ref<GameDifficulty>(GameDifficulty.MEDIUM)
 const gameStats = ref<GameStatsType>({
   score: 0,
   correct: 0,
@@ -132,6 +159,21 @@ const correctItems = ref<string[]>([])
 const wrongItems = ref<string[]>([])
 const correctCounts = ref<Record<string, number>>({})
 const selectedItem = ref<GarbageItemType | null>(null)
+
+// 提示消息
+const message = ref<{ text: string; type: 'success' | 'error' } | null>(null)
+const messageTimer = ref<number | null>(null)
+
+// 显示提示消息
+const showMessage = (text: string, type: 'success' | 'error') => {
+  if (messageTimer.value) {
+    clearTimeout(messageTimer.value)
+  }
+  message.value = { text, type }
+  messageTimer.value = window.setTimeout(() => {
+    message.value = null
+  }, 2000)
+}
 
 // 计时器
 let gameTimer: number | null = null
@@ -163,22 +205,43 @@ const getItemPosition = (index: number) => {
   }
 }
 
+// 获取难度配置
+const getCurrentDifficultyConfig = () => {
+  return difficultyConfig[selectedDifficulty.value]
+}
+
 // 游戏控制函数
 const startGame = () => {
+  const difficultySettings = getCurrentDifficultyConfig()
   gameStatus.value = GameStatus.PLAYING
   gameStats.value = {
     score: 0,
     correct: 0,
     wrong: 0,
-    timeLeft: gameConfig.totalTime,
-    totalItems: gameConfig.totalItems
+    timeLeft: difficultySettings.totalTime,
+    totalItems: difficultySettings.totalItems
   }
-  currentItems.value = getRandomItems(gameConfig.totalItems)
+  currentItems.value = getRandomItems(difficultySettings.totalItems)
   correctItems.value = []
   wrongItems.value = []
   correctCounts.value = {}
   
   startTimer()
+}
+
+// 选择难度
+const selectDifficulty = (difficulty: GameDifficulty) => {
+  selectedDifficulty.value = difficulty
+}
+
+// 获取难度名称
+const getDifficultyName = (difficulty: GameDifficulty) => {
+  const names = {
+    [GameDifficulty.EASY]: '简单',
+    [GameDifficulty.MEDIUM]: '中等',
+    [GameDifficulty.HARD]: '困难'
+  }
+  return names[difficulty]
 }
 
 const pauseGame = () => {
@@ -215,6 +278,11 @@ const endGame = () => {
   stopTimer()
 }
 
+// 关闭游戏弹窗，回到准备状态
+const closeGameOver = () => {
+  gameStatus.value = GameStatus.READY
+}
+
 // 游戏逻辑
 const handleDragStart = () => {
   // 可以在这里添加拖拽开始的处理逻辑
@@ -224,12 +292,11 @@ const handleDragEnd = () => {
   // 可以在这里添加拖拽结束的处理逻辑
 }
 
-const handleDrop = (binType: string) => {
-  const draggingItem = currentItems.value.find(item => 
-    !correctItems.value.includes(item.id) && !wrongItems.value.includes(item.id)
-  )
+const handleDrop = (binType: string, itemId: string) => {
+  const draggingItem = currentItems.value.find(item => item.id === itemId)
   
   if (!draggingItem) return
+  if (correctItems.value.includes(draggingItem.id) || wrongItems.value.includes(draggingItem.id)) return
   
   if (draggingItem.type === binType) {
     // 正确分类
@@ -239,11 +306,20 @@ const handleDrop = (binType: string) => {
     
     // 更新垃圾桶计数
     correctCounts.value[binType] = (correctCounts.value[binType] || 0) + 1
+    
+    // 显示成功提示
+    showMessage(`正确！${draggingItem.name} +${gameConfig.pointsPerCorrect}分`, 'success')
   } else {
     // 错误分类
+    const difficultySettings = getCurrentDifficultyConfig()
+    const penalty = Math.floor(gameConfig.penaltyPerWrong * difficultySettings.penaltyMultiplier)
+    
     wrongItems.value.push(draggingItem.id)
     gameStats.value.wrong++
-    gameStats.value.score = Math.max(0, gameStats.value.score - gameConfig.penaltyPerWrong)
+    gameStats.value.score = Math.max(0, gameStats.value.score - penalty)
+    
+    // 显示错误提示，告诉玩家正确的分类
+    showMessage(`错误！${draggingItem.name} 应该是「${getTypeName(draggingItem.type)}」 -${penalty}分`, 'error')
   }
   
   // 检查游戏是否完成
@@ -345,6 +421,71 @@ onUnmounted(() => {
   box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
 }
 
+.btn-difficulty {
+  background: #e9ecef;
+  color: #495057;
+  padding: 10px 20px;
+  font-size: 14px;
+}
+
+.btn-difficulty.active {
+  background: linear-gradient(135deg, #3498db, #2980b9);
+  color: white;
+}
+
+.btn-difficulty:hover {
+  background: #dee2e6;
+}
+
+.btn-difficulty.active:hover {
+  background: linear-gradient(135deg, #2980b9, #1a5276);
+}
+
+.difficulty-selector {
+  margin-bottom: 15px;
+}
+
+.difficulty-label {
+  margin-right: 10px;
+  color: #2c3e50;
+  font-weight: 600;
+}
+
+/* 提示消息样式 */
+.game-message {
+  position: fixed;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 15px 30px;
+  border-radius: 10px;
+  font-size: 16px;
+  font-weight: bold;
+  z-index: 2000;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+}
+
+.game-message.success {
+  background: linear-gradient(135deg, #27ae60, #2ecc71);
+  color: white;
+}
+
+.game-message.error {
+  background: linear-gradient(135deg, #e74c3c, #c0392b);
+  color: white;
+}
+
+.message-enter-active,
+.message-leave-active {
+  transition: all 0.3s ease;
+}
+
+.message-enter-from,
+.message-leave-to {
+  opacity: 0;
+  transform: translateX(-50%) translateY(-20px);
+}
+
 .game-area {
   position: relative;
   min-height: 600px;
@@ -427,6 +568,31 @@ onUnmounted(() => {
   color: #7f8c8d;
   font-size: 1.1em;
   line-height: 1.5;
+}
+
+.result-actions {
+  display: flex;
+  justify-content: center;
+  gap: 15px;
+  margin-top: 20px;
+}
+
+.btn-close {
+  background: #95a5a6;
+  color: white;
+}
+
+.btn-close:hover {
+  background: #7f8c8d;
+}
+
+.btn-restart {
+  background: linear-gradient(135deg, #3498db, #2980b9);
+  color: white;
+}
+
+.btn-restart:hover {
+  background: linear-gradient(135deg, #2980b9, #1a5276);
 }
 
 .item-modal {

@@ -1,4 +1,4 @@
-import { GarbageItem, GarbageType, TrashBin } from '@/types/game'
+import { GarbageItem, GarbageType, TrashBin, GameDifficulty } from '@/types/game'
 
 // 垃圾桶配置
 export const trashBins: TrashBin[] = [
