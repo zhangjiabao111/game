@@ -43,6 +43,13 @@
       >
         继续
       </button>
+      <button 
+        v-if="gameStatus === GameStatus.PAUSED" 
+        @click="exitGame" 
+        class="btn btn-exit"
+      >
+        退出游戏
+      </button>
     </div>
 
     <!-- 提示消息 -->
@@ -196,12 +203,12 @@ const getBinWithPosition = (bin: any, index: number) => {
 // 获取垃圾物品位置
 const getItemPosition = (index: number) => {
   const itemsPerRow = 5
-  const itemSpacing = 100
+  const itemSpacing = 90
   const startX = (binsContainerWidth - (itemsPerRow * itemSpacing)) / 2
   
   return {
     x: startX + (index % itemsPerRow) * itemSpacing,
-    y: 250 + Math.floor(index / itemsPerRow) * 120
+    y: 200 + Math.floor(index / itemsPerRow) * 100
   }
 }
 
@@ -281,6 +288,12 @@ const endGame = () => {
 // 关闭游戏弹窗，回到准备状态
 const closeGameOver = () => {
   gameStatus.value = GameStatus.READY
+}
+
+// 退出游戏
+const exitGame = () => {
+  gameStatus.value = GameStatus.READY
+  stopTimer()
 }
 
 // 游戏逻辑
@@ -416,6 +429,11 @@ onUnmounted(() => {
   color: white;
 }
 
+.btn-exit {
+  background: linear-gradient(135deg, #e74c3c, #c0392b);
+  color: white;
+}
+
 .btn:hover {
   transform: translateY(-2px);
   box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
@@ -488,23 +506,24 @@ onUnmounted(() => {
 
 .game-area {
   position: relative;
-  min-height: 600px;
+  min-height: 500px;
   background: linear-gradient(180deg, #87CEEB 0%, #E0F7FA 100%);
   border-radius: 20px;
-  padding: 20px;
+  padding: 15px;
   margin-bottom: 20px;
   box-shadow: 0 8px 25px rgba(0, 0, 0, 0.1);
+  overflow-y: auto;
 }
 
 .bins-container {
   position: relative;
-  height: 200px;
-  margin-bottom: 50px;
+  height: 180px;
+  margin-bottom: 20px;
 }
 
 .items-container {
   position: relative;
-  height: 400px;
+  min-height: 280px;
 }
 
 .game-over {
